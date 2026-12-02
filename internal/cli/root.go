@@ -122,6 +122,8 @@ func NewRootCmd(app *App) *cobra.Command {
 		newVersionCmd(),
 	)
 
+	root.PersistentFlags().BoolP("help", "h", false, "查看帮助信息")
+
 	// Custom friendly grouped help for root command.
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		if cmd == root {
@@ -194,8 +196,9 @@ func printRootHelp(cmd *cobra.Command, app *App) {
 
 func printSubcommandHelp(cmd *cobra.Command) {
 	w := cmd.OutOrStdout()
+	useLine := strings.TrimSuffix(cmd.UseLine(), " [flags]")
 	fmt.Fprintf(w, "%s — %s\n\n", ui.Bold(ui.Cyan(cmd.CommandPath())), cmd.Short)
-	fmt.Fprintf(w, "%s\n  %s\n", ui.Bold("用法:"), cmd.UseLine())
+	fmt.Fprintf(w, "%s\n  %s\n", ui.Bold("用法:"), useLine)
 	if cmd.Long != "" {
 		fmt.Fprintf(w, "\n%s\n", cmd.Long)
 	}

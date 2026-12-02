@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 )
@@ -195,11 +196,20 @@ func (e *LineEditor) ReadLine(prompt string) (string, error) {
 
 		default:
 			if ch >= 32 {
-				// Handle UTF-8 multi-byte characters cleanly if needed
-				r := rune(ch)
-				buf = append(buf[:cursor], append([]rune{r}, buf[cursor:]...)...)
-				cursor++
-				redraw()
+				raw := []byte{ch}
+				for !utf8.FullRune(raw) && len(raw) < utf8.UTFMax {
+					nb := make([]byte, 1)
+					if _, err := os.Stdin.Read(nb); err != nil {
+						break
+					}
+					raw = append(raw, nb[0])
+				}
+				r, _ := utf8.DecodeRune(raw)
+				if r != utf8.RuneError {
+					buf = append(buf[:cursor], append([]rune{r}, buf[cursor:]...)...)
+					cursor++
+					redraw()
+				}
 			}
 		}
 	}

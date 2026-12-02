@@ -5,13 +5,38 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/fanhuadesenlinnn/fleet/internal/config"
 	"github.com/fanhuadesenlinnn/fleet/internal/runner"
 	"golang.org/x/term"
 )
+
+var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func displayWidth(s string) int {
+	plain := ansiRe.ReplaceAllString(s, "")
+	w := 0
+	for _, r := range plain {
+		if unicode.Is(unicode.Han, r) || (r >= 0x3000 && r <= 0x303F) || (r >= 0xFF00 && r <= 0xFFEF) {
+			w += 2
+		} else {
+			w += 1
+		}
+	}
+	return w
+}
+
+func padRight(s string, width int) string {
+	w := displayWidth(s)
+	if w >= width {
+		return s
+	}
+	return s + strings.Repeat(" ", width-w)
+}
 
 const (
 	cReset  = "\033[0m"
@@ -73,15 +98,15 @@ func PrintHostsTable(w io.Writer, cfg *config.Config) {
 		fmt.Fprintln(w, Dim("  （暂无主机。可直接编辑配置文件，或运行 fleet host add web01 root@10.0.0.11）"))
 		return
 	}
-	fmt.Fprintf(w, "  %s  %-16s %-22s %-18s %-14s %s\n",
-		Dim("# "),
-		Bold("主机"),
-		Bold("地址"),
-		Bold("标签"),
-		Bold("认证"),
+	fmt.Fprintf(w, "  %s  %s %s %s %s %s\n",
+		padRight(Dim("#"), 2),
+		padRight(Bold("主机"), 14),
+		padRight(Bold("地址"), 24),
+		padRight(Bold("标签"), 16),
+		padRight(Bold("认证"), 15),
 		Bold("备注"),
 	)
-	fmt.Fprintf(w, "  %s\n", Dim(strings.Repeat("─", 84)))
+	fmt.Fprintf(w, "  %s\n", Dim(strings.Repeat("─", 86)))
 	for i, h := range cfg.Hosts {
 		r := cfg.ResolveHost(h)
 		tags := "-"
@@ -96,12 +121,12 @@ func PrintHostsTable(w io.Writer, cfg *config.Config) {
 		if r.Jump != "" {
 			addr += " -> " + r.Jump
 		}
-		fmt.Fprintf(w, "  %s  %-16s %-22s %-18s %-14s %s\n",
+		fmt.Fprintf(w, "  %s  %s %s %s %s %s\n",
 			Cyan(fmt.Sprintf("%2d", i+1)),
-			Bold(r.Name),
-			addr,
-			Dim(tags),
-			Dim(auth),
+			padRight(Bold(r.Name), 14),
+			padRight(addr, 24),
+			padRight(Dim(tags), 16),
+			padRight(Dim(auth), 15),
 			Dim(r.Note),
 		)
 	}
