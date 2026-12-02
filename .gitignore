@@ -1,0 +1,7 @@
+/fleet
+/fleet.exe
+/dist/
+*.log
+*.out
+coverage.txt
+.DS_Store
