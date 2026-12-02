@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/fanhuadesenlinnn/fleet/internal/config"
+	"github.com/fanhuadesenlinnn/fleet/internal/i18n"
 	"github.com/fanhuadesenlinnn/fleet/internal/target"
 	"github.com/fanhuadesenlinnn/fleet/internal/ui"
 	"github.com/fanhuadesenlinnn/fleet/internal/vault"
@@ -28,20 +29,20 @@ type Console struct {
 
 // Run starts the interactive REPL loop.
 func (c *Console) Run() error {
-	fmt.Fprintf(os.Stdout, "\n%s %s\n", ui.Bold(ui.Cyan("fleet")), ui.Dim("SSH 指挥台"))
+	fmt.Fprintf(os.Stdout, "\n%s %s\n", ui.Bold(ui.Cyan("fleet")), ui.Dim(i18n.T("console.title")))
 	if c.Store.Ephemeral {
-		fmt.Fprintf(os.Stdout, "%s %s\n", ui.Dim("当前配置:"), ui.Yellow(c.Store.Path))
+		fmt.Fprintf(os.Stdout, "%s %s\n", ui.Dim(i18n.T("console.config")), ui.Yellow(c.Store.Path))
 	}
 	fmt.Fprintln(os.Stdout)
 	ui.PrintHostsTable(os.Stdout, &c.Store.Cfg)
-	fmt.Fprintf(os.Stdout, "\n%s\n\n", ui.Dim("提示: 输入列表编号(如 1)或主机名直接 SSH · @标签名表示按配置里的 tags 分组操作 · Tab 补全 · ? 速查 · exit 退出"))
+	fmt.Fprintf(os.Stdout, "\n%s\n\n", ui.Dim(i18n.T("console.hint")))
 
 	editor := NewLineEditor(c.complete)
 	for {
 		line, err := editor.ReadLine(c.prompt())
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				fmt.Fprintln(os.Stdout, ui.Dim("再见。"))
+				fmt.Fprintln(os.Stdout, ui.Dim(i18n.T("console.bye")))
 				return nil
 			}
 			return err
@@ -54,10 +55,10 @@ func (c *Console) Run() error {
 
 		if err := c.handleLine(line); err != nil {
 			if errors.Is(err, errExit) {
-				fmt.Fprintln(os.Stdout, ui.Dim("再见。"))
+				fmt.Fprintln(os.Stdout, ui.Dim(i18n.T("console.bye")))
 				return nil
 			}
-			fmt.Fprintf(os.Stderr, "%s %v\n", ui.Red("错误:"), err)
+			fmt.Fprintf(os.Stderr, "%s %v\n", ui.Red(i18n.T("app.error_prefix")), err)
 		}
 	}
 }
@@ -75,10 +76,10 @@ func (c *Console) prompt() string {
 		if hosts, err := target.Resolve(&c.Store.Cfg, c.ctxScope, "", false); err == nil {
 			count = len(hosts)
 		}
-		parts = append(parts, ui.Yellow(fmt.Sprintf("[%s · %d]", c.ctxScope, count)))
+		parts = append(parts, ui.Yellow(fmt.Sprintf("[%s %s %d]", c.ctxScope, ui.Symbols().Dot, count)))
 	}
 	if c.Session != nil && c.Session.IsUnlocked() {
-		parts = append(parts, ui.Green("🔓"))
+		parts = append(parts, ui.Green("[unlocked]"))
 	}
 	return strings.Join(parts, " ") + ui.Bold("> ")
 }
@@ -108,13 +109,23 @@ func (c *Console) handleLine(line string) error {
 	case "lock":
 		if c.Session != nil {
 			c.Session.Lock()
-			fmt.Fprintln(os.Stdout, ui.Dim("Vault 已加锁。"))
+			fmt.Fprintln(os.Stdout, ui.Dim(i18n.T("console.locked")))
 		}
+		return nil
+	case "lang":
+		if len(args) == 1 {
+			fmt.Fprintf(os.Stdout, "current: %s (available: %s)\n", i18n.Current(), strings.Join(i18n.Available(), ", "))
+			return nil
+		}
+		if !i18n.Set(args[1]) {
+			return fmt.Errorf(i18n.T("console.lang_invalid"), args[1], strings.Join(i18n.Available(), ", "))
+		}
+		fmt.Fprintln(os.Stdout, ui.Green(fmt.Sprintf(i18n.T("console.lang_set"), i18n.Current())))
 		return nil
 	case "use":
 		if len(args) == 1 {
 			c.ctxScope = ""
-			fmt.Fprintln(os.Stdout, ui.Dim("已清除当前上下文，回到全局模式。"))
+			fmt.Fprintln(os.Stdout, ui.Dim(i18n.T("console.ctx_cleared")))
 			return nil
 		}
 		scope := args[1]
@@ -123,7 +134,7 @@ func (c *Console) handleLine(line string) error {
 			return err
 		}
 		c.ctxScope = scope
-		fmt.Fprintf(os.Stdout, "已锁定上下文 %s（%d 台主机），后续 exec/push/pull/trust/deploy 将默认作用于此范围。\n", ui.Yellow(scope), len(hosts))
+		fmt.Fprintf(os.Stdout, i18n.T("console.ctx_set")+"\n", ui.Yellow(scope), len(hosts))
 		return nil
 	}
 
@@ -152,7 +163,6 @@ func (c *Console) injectContextTarget(args []string) []string {
 	}
 	switch args[0] {
 	case "exec":
-		// If second arg isn't a known host/@tag and not a flag, treat it as the command directly.
 		if len(args) >= 2 && !looksLikeTarget(&c.Store.Cfg, args[1]) && !strings.HasPrefix(args[1], "-") {
 			return append([]string{"exec", c.ctxScope, "--"}, args[1:]...)
 		}
@@ -160,7 +170,6 @@ func (c *Console) injectContextTarget(args []string) []string {
 			return append([]string{"exec", c.ctxScope}, args[1:]...)
 		}
 	case "push", "pull":
-		// push <src> <dst> -> push <ctxScope> <src> <dst>
 		if len(args) >= 3 && !looksLikeTarget(&c.Store.Cfg, args[1]) {
 			return append([]string{args[0], c.ctxScope}, args[1:]...)
 		}
@@ -169,7 +178,6 @@ func (c *Console) injectContextTarget(args []string) []string {
 			return append([]string{"trust", c.ctxScope}, args[1:]...)
 		}
 	case "deploy":
-		// deploy <file> -> deploy <file> <ctxScope>
 		if len(args) == 2 && !strings.HasPrefix(args[1], "-") {
 			return []string{"deploy", args[1], c.ctxScope}
 		}
@@ -204,7 +212,7 @@ func (c *Console) complete(line string) []string {
 		prefix = fields[len(fields)-1]
 	}
 
-	builtins := []string{"ssh", "exec", "push", "pull", "trust", "deploy", "host", "key", "use", "ls", "lock", "doctor", "help", "exit"}
+	builtins := []string{"ssh", "exec", "push", "pull", "trust", "deploy", "host", "key", "use", "ls", "lang", "lock", "doctor", "help", "exit"}
 	var pool []string
 
 	if len(fields) == 0 || (len(fields) == 1 && !trailingSpace) {
@@ -213,7 +221,6 @@ func (c *Console) complete(line string) []string {
 			pool = append(pool, h.EffectiveName())
 		}
 	} else {
-		// Suggest targets (@tags, @all, hosts)
 		pool = append(pool, "@all")
 		for _, t := range c.Store.Cfg.AllTags() {
 			pool = append(pool, "@"+t)
@@ -237,56 +244,31 @@ func (c *Console) complete(line string) []string {
 }
 
 func (c *Console) printQuickHelp() {
-	title := "fleet 控制台速查（与命令行语法完全一致，去掉 fleet 前缀即可）"
 	rules := []string{
-		"目标怎么写:  <编号> = 上方主机列表第 1 列的数字（如 1）  |  <主机名> = 别名或 IP（如 web01）",
-		"             @标签名 = 配置里 tags 写的分组名（如 @prod）；@all 表示操作全部主机",
-	}
-	items := [][2]string{
-		{"<编号> 或 <主机名>", "直接 SSH 登录该主机（例如直接输入 1 或 web01 回车）"},
-		{"use <主机名或@标签名>", "锁定默认操作目标（锁定后不用重复输目标；只输 use 取消）"},
-		{"ls", "重新显示主机列表（查看每台主机的编号、主机名和标签）"},
-		{"exec <目标> \"<命令>\"", "远程执行命令（多台机器加 -s 可逐台实时看输出）"},
-		{"push <目标> <本地> <远端>", "安全上传文件/目录（覆盖需加 --overwrite 或 --backup）"},
-		{"pull <目标> <远端> <本地>", "安全下载文件/目录"},
-		{"trust <目标>", "批量配置 SSH 免密登录（加 --remove 精准撤回免密）"},
-		{"deploy <文件> [目标]", "执行多步骤部署（--plan 预览计划，--check 只读演练）"},
-		{"host / key / doctor", "管理主机清单、加密托管密钥与环境健康检查"},
-		{"lock / clear / exit", "加锁主密码 / 清屏 / 退出控制台"},
+		i18n.T("console.help.rule_1"),
+		i18n.T("console.help.rule_2"),
 	}
 
-	const leftCol = 28
-	innerWidth := ui.DisplayWidth(title)
-	for _, r := range rules {
-		if w := ui.DisplayWidth(r); w > innerWidth {
-			innerWidth = w
+	items := make([][2]string, 10)
+	maxLeft := 0
+	for i := 1; i <= 10; i++ {
+		k := i18n.T(fmt.Sprintf("console.help.item_%d_k", i))
+		v := i18n.T(fmt.Sprintf("console.help.item_%d_v", i))
+		items[i-1] = [2]string{k, v}
+		if dw := ui.DisplayWidth(k); dw > maxLeft {
+			maxLeft = dw
 		}
 	}
+	leftCol := maxLeft + 3
+
 	lines := make([]string, len(items))
 	for i, it := range items {
-		line := " " + ui.PadRight(it[0], leftCol) + it[1]
-		if w := ui.DisplayWidth(line); w > innerWidth {
-			innerWidth = w
-		}
-		lines[i] = line
+		lines[i] = " " + ui.PadRight(it[0], leftCol) + it[1]
 	}
-	innerWidth += 2
 
-	border := strings.Repeat("─", innerWidth+2)
-	fmt.Fprintf(os.Stdout, "\n  ┌%s┐\n", border)
-	fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(title, innerWidth))
-	fmt.Fprintf(os.Stdout, "  ├%s┤\n", border)
-	for _, r := range rules {
-		fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(r, innerWidth))
-	}
-	fmt.Fprintf(os.Stdout, "  ├%s┤\n", border)
-	for _, line := range lines {
-		fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(line, innerWidth))
-	}
-	fmt.Fprintf(os.Stdout, "  └%s┘\n\n", border)
+	ui.PrintBox(os.Stdout, i18n.T("console.help.title"), [][]string{rules, lines})
 }
 
-// splitShellArgs splits a console command line respecting single/double quotes and "--".
 func splitShellArgs(line string) ([]string, error) {
 	var args []string
 	var cur strings.Builder
@@ -329,7 +311,7 @@ func splitShellArgs(line string) ([]string, error) {
 		hasToken = true
 	}
 	if inSingle || inDouble {
-		return nil, errors.New("命令中存在未闭合的引号")
+		return nil, errors.New("unclosed quote in command")
 	}
 	if hasToken {
 		args = append(args, cur.String())

@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/fanhuadesenlinnn/fleet/internal/cli"
+	"github.com/fanhuadesenlinnn/fleet/internal/i18n"
 	"github.com/fanhuadesenlinnn/fleet/internal/runner"
 	"github.com/fanhuadesenlinnn/fleet/internal/ui"
 )
@@ -24,14 +25,14 @@ func main() {
 		var exitErr *cli.ExitError
 		if errors.As(err, &exitErr) {
 			if exitErr.Err != nil {
-				fmt.Fprintf(os.Stderr, "%s %v\n", ui.Red("错误:"), exitErr.Err)
+				fmt.Fprintf(os.Stderr, "%s %v\n", ui.Red(i18n.T("app.error_prefix")), exitErr.Err)
 			}
 			os.Exit(exitErr.Code)
 		}
 		if errors.Is(err, context.Canceled) {
 			os.Exit(runner.ExitInterrupted)
 		}
-		fmt.Fprintf(os.Stderr, "%s %v\n", ui.Red("错误:"), err)
+		fmt.Fprintf(os.Stderr, "%s %v\n", ui.Red(i18n.T("app.error_prefix")), err)
 		os.Exit(runner.ExitFailed)
 	}
 }

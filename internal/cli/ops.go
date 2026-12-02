@@ -10,6 +10,7 @@ import (
 
 	"github.com/fanhuadesenlinnn/fleet/internal/config"
 	"github.com/fanhuadesenlinnn/fleet/internal/deploy"
+	"github.com/fanhuadesenlinnn/fleet/internal/i18n"
 	"github.com/fanhuadesenlinnn/fleet/internal/runner"
 	"github.com/fanhuadesenlinnn/fleet/internal/target"
 	"github.com/fanhuadesenlinnn/fleet/internal/transport"
@@ -21,7 +22,7 @@ import (
 func newSSHCmd(app *App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "ssh <host>",
-		Short: "交互式 SSH 登录指定主机",
+		Short: i18n.T("cmd.ssh.short"),
 		Example: `  fleet ssh web01
   fleet web01                   # 简写，直接登录
   fleet ssh db01 --tofu         # 首次连接自动记录主机指纹`,
@@ -45,8 +46,8 @@ func newExecCmd(app *App) *cobra.Command {
 		exclude        string
 	)
 	cmd := &cobra.Command{
-		Use:   "exec <目标> [--] <命令>",
-		Short: "在单台或多台主机上执行命令",
+		Use:   "exec <target> [--] <cmd>",
+		Short: i18n.T("cmd.exec.short"),
 		Example: `  fleet exec web01 "uptime"
   fleet exec @prod "df -h"
   fleet exec @prod -s "bash /tmp/install.sh"     # 逐台实时流式输出
@@ -163,8 +164,8 @@ func newPushCmd(app *App) *cobra.Command {
 		exclude   string
 	)
 	cmd := &cobra.Command{
-		Use:   "push <目标> <本地路径> <远端绝对路径>",
-		Short: "安全上传文件或目录到单台/多台主机",
+		Use:   "push <target> <src> <dst>",
+		Short: i18n.T("cmd.push.short"),
 		Example: `  fleet push web01 ./app.tar.gz /opt/app.tar.gz
   fleet push @prod ./dist /opt/app --backup
   fleet push @prod ./dist /opt/app --method auto --overwrite -y
@@ -254,8 +255,8 @@ func newPullCmd(app *App) *cobra.Command {
 		exclude   string
 	)
 	cmd := &cobra.Command{
-		Use:   "pull <目标> <远端绝对路径> <本地路径>",
-		Short: "安全从单台/多台主机下载文件或目录",
+		Use:   "pull <target> <remote> <local>",
+		Short: i18n.T("cmd.pull.short"),
 		Example: `  fleet pull web01 /etc/nginx/nginx.conf ./nginx.conf
   fleet pull @prod /etc/nginx ./backups --overwrite   # 多机自动按主机名分目录`,
 		Args: cobra.RangeArgs(2, 3),
@@ -339,8 +340,8 @@ func newTrustCmd(app *App) *cobra.Command {
 		exclude string
 	)
 	cmd := &cobra.Command{
-		Use:   "trust <目标>",
-		Short: "批量配置或撤回 SSH 免密登录",
+		Use:   "trust <target>",
+		Short: i18n.T("cmd.trust.short"),
 		Example: `  SSHPASS=xxx fleet trust @new --tofu           # 用默认托管密钥一键打通免密
   fleet trust @prod --key prod                  # 用指定托管密钥打通免密
   fleet trust @new --pub ~/.ssh/id_ed25519.pub  # 下发本机公钥
@@ -482,8 +483,8 @@ func newDeployCmd(app *App) *cobra.Command {
 		extraVars []string
 	)
 	cmd := &cobra.Command{
-		Use:   "deploy <部署文件.yaml> [目标]",
-		Short: "执行多步骤声明式部署（支持 --plan / --check --diff / 灰度滚发）",
+		Use:   "deploy <file.yaml> [target]",
+		Short: i18n.T("cmd.deploy.short"),
 		Example: `  fleet deploy ./setup.yaml --plan                 # 静态预览执行计划（不连机器）
   fleet deploy ./setup.yaml @prod --check --diff   # 只读预演并展示配置 Diff
   fleet deploy ./setup.yaml @prod --serial 1       # 逐台灰度滚发
@@ -509,13 +510,26 @@ func newDeployCmd(app *App) *cobra.Command {
 			}
 
 			if planOnly {
-				fmt.Fprintf(os.Stdout, "%s %s (%s)\n", ui.Bold("部署计划:"), ui.Cyan(plan.Name), ui.Dim(plan.File))
+				fmt.Fprintf(os.Stdout, "%s %s (%s)\n", ui.Bold(i18n.T("deploy.plan.title")), ui.Cyan(plan.Name), ui.Dim(plan.File))
 				names := make([]string, len(hosts))
 				for i, h := range hosts {
 					names[i] = h.Name
 				}
-				fmt.Fprintf(os.Stdout, "%s %d 台 (%s)\n", ui.Bold("目标主机:"), len(hosts), strings.Join(names, ", "))
-				fmt.Fprintf(os.Stdout, "%s\n", ui.Bold("执行步骤:"))
+				fmt.Fprintf(os.Stdout, "%s "+i18n.T("deploy.plan.hosts_unit")+"\n", ui.Bold(i18n.T("deploy.plan.targets")), len(hosts), strings.Join(names, ", "))
+				fmt.Fprintf(os.Stdout, "%s\n", ui.Bold(i18n.T("deploy.plan.steps")))
+				maxLabel := 0
+				for _, st := range plan.Steps {
+					label := st.Name
+					if label == "" {
+						label = st.ModuleName()
+					}
+					if dw := ui.DisplayWidth(label); dw > maxLabel {
+						maxLabel = dw
+					}
+				}
+				if maxLabel < 16 {
+					maxLabel = 16
+				}
 				for i, st := range plan.Steps {
 					label := st.Name
 					if label == "" {
@@ -528,7 +542,7 @@ func newDeployCmd(app *App) *cobra.Command {
 					if st.Sudo {
 						extra += " " + ui.Yellow("[sudo]")
 					}
-					fmt.Fprintf(os.Stdout, "  %2d. %-26s %s%s\n", i+1, label, ui.Dim("["+st.ModuleName()+"]"), extra)
+					fmt.Fprintf(os.Stdout, "  %2d. %s  %s%s\n", i+1, ui.PadRight(label, maxLabel), ui.Dim("["+st.ModuleName()+"]"), extra)
 				}
 				return nil
 			}

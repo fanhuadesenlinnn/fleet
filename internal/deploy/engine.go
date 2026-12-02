@@ -14,6 +14,7 @@ import (
 	"github.com/fanhuadesenlinnn/fleet/internal/runner"
 	"github.com/fanhuadesenlinnn/fleet/internal/shellquote"
 	"github.com/fanhuadesenlinnn/fleet/internal/transport"
+	"github.com/fanhuadesenlinnn/fleet/internal/ui"
 )
 
 // RunOptions configures a deployment execution.
@@ -85,9 +86,9 @@ func Execute(ctx context.Context, plan *Plan, hosts []config.ResolvedHost, opts 
 					}
 				}
 				if !ok {
-					fmt.Fprintf(&logs, "  - %-24s [SKIP] (when: %s)\n", stepLabel, step.When)
+					fmt.Fprintf(&logs, "  - %s [SKIP] (when: %s)\n", ui.PadRight(stepLabel, 24), step.When)
 					if opts.Stream && opts.Out != nil {
-						fmt.Fprintf(opts.Out, "[%s] %-24s SKIP\n", h.Name, stepLabel)
+						fmt.Fprintf(opts.Out, "[%s] %s SKIP\n", h.Name, ui.PadRight(stepLabel, 24))
 					}
 					continue
 				}
@@ -113,7 +114,7 @@ func Execute(ctx context.Context, plan *Plan, hosts []config.ResolvedHost, opts 
 			}
 
 			badge := strings.ToUpper(string(sr.Status))
-			fmt.Fprintf(&logs, "  - %-24s [%s] %s\n", stepLabel, badge, sr.Summary)
+			fmt.Fprintf(&logs, "  - %s [%s] %s\n", ui.PadRight(stepLabel, 24), badge, sr.Summary)
 			if sr.Diff != "" && opts.Diff {
 				logs.WriteString(sr.Diff)
 				if !strings.HasSuffix(sr.Diff, "\n") {

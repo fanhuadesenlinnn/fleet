@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fanhuadesenlinnn/fleet/internal/config"
+	"github.com/fanhuadesenlinnn/fleet/internal/i18n"
 	"github.com/fanhuadesenlinnn/fleet/internal/runner"
 	"github.com/fanhuadesenlinnn/fleet/internal/safefile"
 	"github.com/fanhuadesenlinnn/fleet/internal/target"
@@ -24,7 +25,7 @@ import (
 func newHostCmd(app *App) *cobra.Command {
 	hostCmd := &cobra.Command{
 		Use:   "host",
-		Short: "管理主机清单（也可直接编辑 config.yaml）",
+		Short: i18n.T("cmd.host.short"),
 		Example: `  fleet host list
   fleet host add web01 root@10.0.0.11 --tags prod,web
   fleet host passwd web01
@@ -124,7 +125,7 @@ func newHostCmd(app *App) *cobra.Command {
 				// Ensure vault metadata is written if newly initialized
 				_ = app.Store.SetHostPasswordEnc(name, hc.PasswordEnc, *app.Store.Cfg.Vault)
 			}
-			fmt.Fprintf(os.Stdout, "%s 已添加主机 %s (%s)\n", ui.Green("✓"), ui.Bold(name), host)
+			fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.host.added")+"\n", ui.Green(ui.Symbols().OK), ui.Bold(name), host)
 			return nil
 		},
 	}
@@ -150,7 +151,7 @@ func newHostCmd(app *App) *cobra.Command {
 			if err := app.Store.RemoveHost(args[0]); err != nil {
 				return &ExitError{Code: runner.ExitConfigError, Err: err}
 			}
-			fmt.Fprintf(os.Stdout, "%s 已删除主机 %s\n", ui.Green("✓"), ui.Bold(args[0]))
+			fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.host.removed")+"\n", ui.Green(ui.Symbols().OK), ui.Bold(args[0]))
 			return nil
 		},
 	})
@@ -191,7 +192,7 @@ func newHostCmd(app *App) *cobra.Command {
 					return err
 				}
 			}
-			fmt.Fprintf(os.Stdout, "%s 已加密保存 %d 台主机的 password_enc\n", ui.Green("✓"), len(hosts))
+			fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.host.passwd_saved")+"\n", ui.Green(ui.Symbols().OK), len(hosts))
 			return nil
 		},
 	})
@@ -259,7 +260,7 @@ func newKeyCmd(app *App) *cobra.Command {
 				return err
 			}
 			if len(app.Store.Cfg.Keys) == 0 {
-				fmt.Fprintln(os.Stdout, ui.Dim("暂无托管密钥。运行 fleet key gen default 生成一把（加密存在 config.yaml 中）。"))
+				fmt.Fprintln(os.Stdout, ui.Dim(i18n.T("msg.key.none")))
 				return nil
 			}
 			names := make([]string, 0, len(app.Store.Cfg.Keys))
@@ -267,18 +268,20 @@ func newKeyCmd(app *App) *cobra.Command {
 				names = append(names, k)
 			}
 			sort.Strings(names)
+			rows := make([][]string, 0, len(names))
 			for _, name := range names {
 				mk := app.Store.Cfg.Keys[name]
-				defMark := ""
+				role := ""
 				if app.Store.Cfg.Defaults.ManagedKey == name {
-					defMark = " " + ui.Green("[默认]")
+					role = ui.Green(i18n.T("msg.key.default_tag"))
 				}
 				pub := mk.PublicKey
 				if len(pub) > 56 {
 					pub = pub[:56] + "..."
 				}
-				fmt.Fprintf(os.Stdout, "  %-14s%s  %s\n", ui.Bold(name), defMark, ui.Dim(pub))
+				rows = append(rows, []string{ui.Bold(name), role, ui.Dim(pub)})
 			}
+			ui.PrintTable(os.Stdout, []string{"Key", "Default", "Public Key"}, rows, nil)
 			return nil
 		},
 	})
@@ -302,7 +305,7 @@ func newKeyCmd(app *App) *cobra.Command {
 			if err != nil {
 				return &ExitError{Code: runner.ExitAuthBlocked, Err: err}
 			}
-			fmt.Fprintf(os.Stdout, "%s 已生成托管密钥 %s 并加密存入 %s\n", ui.Green("✓"), ui.Bold(name), app.Store.Path)
+			fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.key.generated")+"\n", ui.Green(ui.Symbols().OK), ui.Bold(name), app.Store.Path)
 			return nil
 		},
 	})
@@ -331,7 +334,7 @@ func newKeyCmd(app *App) *cobra.Command {
 			if err := app.Store.UpsertManagedKey(name, mk, meta, true); err != nil {
 				return err
 			}
-			fmt.Fprintf(os.Stdout, "%s 已将 %s 加密导入为托管密钥 %s\n", ui.Green("✓"), privPath, ui.Bold(name))
+			fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.key.imported")+"\n", ui.Green(ui.Symbols().OK), privPath, ui.Bold(name))
 			return nil
 		},
 	})
@@ -348,7 +351,7 @@ func newKeyCmd(app *App) *cobra.Command {
 			if err := app.Store.RemoveManagedKey(args[0]); err != nil {
 				return &ExitError{Code: runner.ExitConfigError, Err: err}
 			}
-			fmt.Fprintf(os.Stdout, "%s 已删除托管密钥 %s\n", ui.Green("✓"), ui.Bold(args[0]))
+			fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.key.removed")+"\n", ui.Green(ui.Symbols().OK), ui.Bold(args[0]))
 			return nil
 		},
 	})
@@ -377,8 +380,8 @@ func newInitCmd(app *App) *cobra.Command {
 			if err := safefile.WriteAtomic(path, []byte(config.DefaultTemplate()), 0o600); err != nil {
 				return err
 			}
-			fmt.Fprintf(os.Stdout, "%s 已生成配置文件: %s\n", ui.Green("✓"), ui.Cyan(path))
-			fmt.Fprintf(os.Stdout, "  现在可以直接编辑该文件添加主机，或运行 %s\n", ui.Cyan("fleet host add web01 root@10.0.0.11"))
+			fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.init.created")+"\n", ui.Green(ui.Symbols().OK), ui.Cyan(path))
+			fmt.Fprintf(os.Stdout, "  "+i18n.T("msg.init.next")+"\n", ui.Cyan("fleet host add web01 root@10.0.0.11"))
 			return nil
 		},
 	}
@@ -395,31 +398,32 @@ func newDoctorCmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(os.Stdout, "%s %s\n", ui.Bold("配置文件:"), path)
+			sym := ui.Symbols()
+			fmt.Fprintf(os.Stdout, "%s %s\n", ui.Bold(i18n.T("msg.doctor.cfg")), path)
 			fi, err := os.Stat(path)
 			if err != nil {
-				fmt.Fprintf(os.Stdout, "  %s 配置文件不存在（运行 fleet init 创建）\n", ui.Yellow("!"))
+				fmt.Fprintf(os.Stdout, "  %s %s\n", ui.Yellow(sym.Warn), i18n.T("msg.doctor.missing"))
 			} else {
 				perm := fi.Mode().Perm()
 				if perm&0o077 != 0 {
-					fmt.Fprintf(os.Stdout, "  %s 文件权限为 %04o，建议改为 0600 (chmod 600 %s)\n", ui.Yellow("!"), perm, path)
+					fmt.Fprintf(os.Stdout, "  %s "+i18n.T("msg.doctor.perm_warn")+"\n", ui.Yellow(sym.Warn), perm, path)
 				} else {
-					fmt.Fprintf(os.Stdout, "  %s 文件权限正常 (%04o)\n", ui.Green("✓"), perm)
+					fmt.Fprintf(os.Stdout, "  %s "+i18n.T("msg.doctor.perm_ok")+"\n", ui.Green(sym.OK), perm)
 				}
 				if store, lerr := config.Load(path, false); lerr != nil {
-					fmt.Fprintf(os.Stdout, "  %s 配置校验失败: %v\n", ui.Red("✗"), lerr)
+					fmt.Fprintf(os.Stdout, "  %s %v\n", ui.Red(sym.Err), lerr)
 				} else {
-					fmt.Fprintf(os.Stdout, "  %s 配置有效：%d 台主机，%d 把托管密钥\n", ui.Green("✓"), len(store.Cfg.Hosts), len(store.Cfg.Keys))
+					fmt.Fprintf(os.Stdout, "  %s "+i18n.T("msg.doctor.valid")+"\n", ui.Green(sym.OK), len(store.Cfg.Hosts), len(store.Cfg.Keys))
 					if store.Cfg.HasPlaintextPasswords() {
-						fmt.Fprintf(os.Stdout, "  %s 检测到明文 password，下次启动将自动加密为 password_enc\n", ui.Yellow("!"))
+						fmt.Fprintf(os.Stdout, "  %s %s\n", ui.Yellow(sym.Warn), i18n.T("msg.doctor.plain_warn"))
 					}
 				}
 			}
 
 			if p, err := exec.LookPath("rsync"); err == nil {
-				fmt.Fprintf(os.Stdout, "%s %s (%s)\n", ui.Green("✓"), "本机 rsync 可用", p)
+				fmt.Fprintf(os.Stdout, "%s "+i18n.T("msg.doctor.rsync_ok")+"\n", ui.Green(sym.OK), p)
 			} else {
-				fmt.Fprintf(os.Stdout, "%s %s\n", ui.Dim("-"), "未安装本机 rsync（push/pull 将自动使用内置纯 Go SFTP）")
+				fmt.Fprintf(os.Stdout, "%s %s\n", ui.Dim("-"), i18n.T("msg.doctor.rsync_no"))
 			}
 			return nil
 		},

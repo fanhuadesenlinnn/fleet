@@ -11,19 +11,39 @@ import (
 )
 
 func TestFriendlyHelpOutput(t *testing.T) {
-	app := NewApp()
-	root := NewRootCmd(app)
-	var buf bytes.Buffer
-	root.SetOut(&buf)
-	root.SetArgs([]string{"--help"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("root --help failed: %v", err)
+	// Test Chinese help
+	appZh := NewApp()
+	rootZh := NewRootCmd(appZh)
+	var bufZh bytes.Buffer
+	rootZh.SetOut(&bufZh)
+	rootZh.SetArgs([]string{"--lang", "zh", "--help"})
+	if err := rootZh.Execute(); err != nil {
+		t.Fatalf("root --lang zh --help failed: %v", err)
 	}
-	out := buf.String()
-	for _, want := range []string{"核心命令:", "资产管理:", "常用示例:", "目标规则:", "fleet exec @prod"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("root help missing %q:\n%s", want, out)
+	outZh := bufZh.String()
+	for _, want := range []string{"核心命令:", "资产管理:", "常用示例:", "目标怎么写:", "fleet exec @prod"} {
+		if !strings.Contains(outZh, want) {
+			t.Errorf("zh root help missing %q:\n%s", want, outZh)
 		}
+	}
+
+	// Test English + ASCII minimal mode help
+	appEn := NewApp()
+	rootEn := NewRootCmd(appEn)
+	var bufEn bytes.Buffer
+	rootEn.SetOut(&bufEn)
+	rootEn.SetArgs([]string{"--lang", "en", "--ascii", "--help"})
+	if err := rootEn.Execute(); err != nil {
+		t.Fatalf("root --lang en --ascii --help failed: %v", err)
+	}
+	outEn := bufEn.String()
+	for _, want := range []string{"Core Commands:", "Asset Management:", "Examples:", "How Targets Work:"} {
+		if !strings.Contains(outEn, want) {
+			t.Errorf("en root help missing %q:\n%s", want, outEn)
+		}
+	}
+	if strings.Contains(outEn, "—") {
+		t.Errorf("ASCII mode help should not contain em-dash:\n%s", outEn)
 	}
 }
 

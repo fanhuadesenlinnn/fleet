@@ -71,6 +71,8 @@ type Defaults struct {
 	Concurrency   int      `yaml:"concurrency,omitempty"`
 	Timeout       Duration `yaml:"timeout,omitempty"`
 	HostKeyPolicy string   `yaml:"host_key_policy,omitempty"`
+	Lang          string   `yaml:"lang,omitempty"`
+	ASCII         bool     `yaml:"ascii,omitempty"`
 }
 
 // ManagedKey stores a fleet-managed SSH keypair embedded inside config.yaml.
