@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Resolve version
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Run tests before release
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
+      - name: Build release archives (6 platforms on single runner)
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
+          DATE: ${{ steps.meta.outputs.date }}
+        run: |
+          mkdir -p dist
+          LDFLAGS="-s -w -X github.com/fanhuadesenlinnn/fleet/internal/cli.Version=${TAG} -X github.com/fanhuadesenlinnn/fleet/internal/cli.Commit=${COMMIT} -X github.com/fanhuadesenlinnn/fleet/internal/cli.BuildDate=${DATE}"
+
+          build_one() {
+            OS="$1"
+            ARCH="$2"
+            EXT=""
+            [ "$OS" = "windows" ] && EXT=".exe"
+
+            STAGE="dist/stage_${OS}_${ARCH}"
+            mkdir -p "$STAGE"
+            CGO_ENABLED=0 GOOS="$OS" GOARCH="$ARCH" go build -trimpath -ldflags="$LDFLAGS" -o "${STAGE}/fleet${EXT}" ./cmd/fleet
+            cp README.md "${STAGE}/"
+
+            if [ "$OS" = "windows" ]; then
+              (cd "$STAGE" && zip -q "../fleet_${TAG}_${OS}_${ARCH}.zip" "fleet${EXT}" README.md)
+            else
+              tar -czf "dist/fleet_${TAG}_${OS}_${ARCH}.tar.gz" -C "$STAGE" "fleet${EXT}" README.md
+            fi
+            rm -rf "$STAGE"
+          }
+
+          build_one linux   amd64
+          build_one linux   arm64
+          build_one darwin  amd64
+          build_one darwin  arm64
+          build_one windows amd64
+          build_one windows arm64
+
+          (cd dist && sha256sum fleet_* > checksums.txt)
+          ls -lh dist/
+
+      - name: Publish GitHub Release (zero Actions artifacts stored)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "fleet ${TAG}" \
+              --generate-notes
+          fi

@@ -12,7 +12,21 @@
 
 ## 快速开始
 
-### 编译安装
+### 一键安装
+
+macOS / Linux：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fanhuadesenlinnn/fleet/main/scripts/install.sh | sh
+```
+
+Windows PowerShell：
+
+```powershell
+irm https://raw.githubusercontent.com/fanhuadesenlinnn/fleet/main/scripts/install.ps1 | iex
+```
+
+或从源码构建：
 
 ```bash
 go build -o fleet ./cmd/fleet

@@ -433,8 +433,12 @@ func newDoctorCmd(app *App) *cobra.Command {
 func newVersionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "显示版本信息",
+		Short: i18n.T("cmd.version.short"),
 		Run: func(cmd *cobra.Command, args []string) {
+			if Commit != "" && BuildDate != "" {
+				fmt.Fprintf(os.Stdout, "fleet %s (%s, %s)\n", Version, Commit, BuildDate)
+				return
+			}
 			fmt.Fprintf(os.Stdout, "fleet %s\n", Version)
 		},
 	}

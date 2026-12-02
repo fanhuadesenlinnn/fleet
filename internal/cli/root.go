@@ -17,7 +17,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const Version = "v0.1.0"
+var (
+	Version   = "dev"
+	Commit    = ""
+	BuildDate = ""
+)
 
 // ExitError carries a specific process exit code without duplicating stderr output.
 type ExitError struct {
