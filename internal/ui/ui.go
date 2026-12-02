@@ -17,11 +17,15 @@ import (
 
 var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
-func displayWidth(s string) int {
+// DisplayWidth calculates terminal column width ignoring ANSI escape codes.
+func DisplayWidth(s string) int {
 	plain := ansiRe.ReplaceAllString(s, "")
 	w := 0
 	for _, r := range plain {
-		if unicode.Is(unicode.Han, r) || (r >= 0x3000 && r <= 0x303F) || (r >= 0xFF00 && r <= 0xFFEF) {
+		if unicode.Is(unicode.Han, r) ||
+			(r >= 0x3000 && r <= 0x303F) ||
+			(r >= 0xFF00 && r <= 0xFFEF) ||
+			(r >= 0xFE30 && r <= 0xFE4F) {
 			w += 2
 		} else {
 			w += 1
@@ -30,8 +34,9 @@ func displayWidth(s string) int {
 	return w
 }
 
-func padRight(s string, width int) string {
-	w := displayWidth(s)
+// PadRight pads s with trailing spaces to reach the target terminal display width.
+func PadRight(s string, width int) string {
+	w := DisplayWidth(s)
 	if w >= width {
 		return s
 	}
@@ -99,11 +104,11 @@ func PrintHostsTable(w io.Writer, cfg *config.Config) {
 		return
 	}
 	fmt.Fprintf(w, "  %s  %s %s %s %s %s\n",
-		padRight(Dim("#"), 2),
-		padRight(Bold("主机"), 14),
-		padRight(Bold("地址"), 24),
-		padRight(Bold("标签"), 16),
-		padRight(Bold("认证"), 15),
+		PadRight(Dim("#"), 2),
+		PadRight(Bold("主机"), 14),
+		PadRight(Bold("地址"), 24),
+		PadRight(Bold("标签"), 16),
+		PadRight(Bold("认证"), 15),
 		Bold("备注"),
 	)
 	fmt.Fprintf(w, "  %s\n", Dim(strings.Repeat("─", 86)))
@@ -123,10 +128,10 @@ func PrintHostsTable(w io.Writer, cfg *config.Config) {
 		}
 		fmt.Fprintf(w, "  %s  %s %s %s %s %s\n",
 			Cyan(fmt.Sprintf("%2d", i+1)),
-			padRight(Bold(r.Name), 14),
-			padRight(addr, 24),
-			padRight(Dim(tags), 16),
-			padRight(Dim(auth), 15),
+			PadRight(Bold(r.Name), 14),
+			PadRight(addr, 24),
+			PadRight(Dim(tags), 16),
+			PadRight(Dim(auth), 15),
 			Dim(r.Note),
 		)
 	}

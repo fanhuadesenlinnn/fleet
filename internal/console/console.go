@@ -237,21 +237,40 @@ func (c *Console) complete(line string) []string {
 }
 
 func (c *Console) printQuickHelp() {
-	fmt.Fprintln(os.Stdout, `
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │ fleet 控制台速查（与命令行语法 100% 一致，去掉 fleet 前缀即可）       │
-  ├─────────────────────────────────────────────────────────────────────┤
-  │  1 / web01                   直接 SSH 登录对应主机                   │
-  │  use @prod / use web01       锁定操作上下文（use 不带参数清空）       │
-  │  ls                          重新列出主机表                          │
-  │  exec @prod "uptime"         执行命令（多机加 -s 实时流式看输出）     │
-  │  push @prod ./a /opt/a       安全上传（支持 --overwrite / --backup） │
-  │  pull web01 /etc/hosts .     安全下载                                │
-  │  trust @new [--remove]       一键打通/撤回免密登录                   │
-  │  deploy ./app.yaml [@prod]   多步骤部署（支持 --plan / --check）     │
-  │  host / key / doctor         管理主机、密钥与健康检查                │
-  │  lock / clear / exit         加锁 Vault / 清屏 / 退出                │
-  └─────────────────────────────────────────────────────────────────────┘`)
+	title := "fleet 控制台速查（与命令行语法 100% 一致，去掉 fleet 前缀即可）"
+	items := [][2]string{
+		{"1 / web01", "直接 SSH 登录对应主机"},
+		{"use @prod / use web01", "锁定操作上下文（use 不带参数清空）"},
+		{"ls", "重新列出主机表"},
+		{"exec @prod \"uptime\"", "执行命令（多机加 -s 实时流式看输出）"},
+		{"push @prod ./a /opt/a", "安全上传（支持 --overwrite / --backup）"},
+		{"pull web01 /etc/hosts .", "安全下载"},
+		{"trust @new [--remove]", "一键打通/撤回免密登录"},
+		{"deploy ./app.yaml [@prod]", "多步骤部署（支持 --plan / --check）"},
+		{"host / key / doctor", "管理主机、密钥与健康检查"},
+		{"lock / clear / exit", "加锁 Vault / 清屏 / 退出"},
+	}
+
+	const leftCol = 28
+	innerWidth := ui.DisplayWidth(title)
+	lines := make([]string, len(items))
+	for i, it := range items {
+		line := " " + ui.PadRight(it[0], leftCol) + it[1]
+		if w := ui.DisplayWidth(line); w > innerWidth {
+			innerWidth = w
+		}
+		lines[i] = line
+	}
+	innerWidth += 2 // breathing room on the right
+
+	border := strings.Repeat("─", innerWidth+2)
+	fmt.Fprintf(os.Stdout, "\n  ┌%s┐\n", border)
+	fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(title, innerWidth))
+	fmt.Fprintf(os.Stdout, "  ├%s┤\n", border)
+	for _, line := range lines {
+		fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(line, innerWidth))
+	}
+	fmt.Fprintf(os.Stdout, "  └%s┘\n\n", border)
 }
 
 // splitShellArgs splits a console command line respecting single/double quotes and "--".
