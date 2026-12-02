@@ -34,7 +34,7 @@ func (c *Console) Run() error {
 	}
 	fmt.Fprintln(os.Stdout)
 	ui.PrintHostsTable(os.Stdout, &c.Store.Cfg)
-	fmt.Fprintf(os.Stdout, "\n%s\n\n", ui.Dim("提示: 输入编号或主机名直接 SSH · use @tag 锁定分组 · Tab 补全 · ? 速查 · exit 退出"))
+	fmt.Fprintf(os.Stdout, "\n%s\n\n", ui.Dim("提示: 输入列表编号(如 1)或主机名直接 SSH · @标签名表示按配置里的 tags 分组操作 · Tab 补全 · ? 速查 · exit 退出"))
 
 	editor := NewLineEditor(c.complete)
 	for {
@@ -237,22 +237,31 @@ func (c *Console) complete(line string) []string {
 }
 
 func (c *Console) printQuickHelp() {
-	title := "fleet 控制台速查（与命令行语法 100% 一致，去掉 fleet 前缀即可）"
+	title := "fleet 控制台速查（与命令行语法完全一致，去掉 fleet 前缀即可）"
+	rules := []string{
+		"目标怎么写:  <编号> = 上方主机列表第 1 列的数字（如 1）  |  <主机名> = 别名或 IP（如 web01）",
+		"             @标签名 = 配置里 tags 写的分组名（如 @prod）；@all 表示操作全部主机",
+	}
 	items := [][2]string{
-		{"1 / web01", "直接 SSH 登录对应主机"},
-		{"use @prod / use web01", "锁定操作上下文（use 不带参数清空）"},
-		{"ls", "重新列出主机表"},
-		{"exec @prod \"uptime\"", "执行命令（多机加 -s 实时流式看输出）"},
-		{"push @prod ./a /opt/a", "安全上传（支持 --overwrite / --backup）"},
-		{"pull web01 /etc/hosts .", "安全下载"},
-		{"trust @new [--remove]", "一键打通/撤回免密登录"},
-		{"deploy ./app.yaml [@prod]", "多步骤部署（支持 --plan / --check）"},
-		{"host / key / doctor", "管理主机、密钥与健康检查"},
-		{"lock / clear / exit", "加锁 Vault / 清屏 / 退出"},
+		{"<编号> 或 <主机名>", "直接 SSH 登录该主机（例如直接输入 1 或 web01 回车）"},
+		{"use <主机名或@标签名>", "锁定默认操作目标（锁定后不用重复输目标；只输 use 取消）"},
+		{"ls", "重新显示主机列表（查看每台主机的编号、主机名和标签）"},
+		{"exec <目标> \"<命令>\"", "远程执行命令（多台机器加 -s 可逐台实时看输出）"},
+		{"push <目标> <本地> <远端>", "安全上传文件/目录（覆盖需加 --overwrite 或 --backup）"},
+		{"pull <目标> <远端> <本地>", "安全下载文件/目录"},
+		{"trust <目标>", "批量配置 SSH 免密登录（加 --remove 精准撤回免密）"},
+		{"deploy <文件> [目标]", "执行多步骤部署（--plan 预览计划，--check 只读演练）"},
+		{"host / key / doctor", "管理主机清单、加密托管密钥与环境健康检查"},
+		{"lock / clear / exit", "加锁主密码 / 清屏 / 退出控制台"},
 	}
 
 	const leftCol = 28
 	innerWidth := ui.DisplayWidth(title)
+	for _, r := range rules {
+		if w := ui.DisplayWidth(r); w > innerWidth {
+			innerWidth = w
+		}
+	}
 	lines := make([]string, len(items))
 	for i, it := range items {
 		line := " " + ui.PadRight(it[0], leftCol) + it[1]
@@ -261,11 +270,15 @@ func (c *Console) printQuickHelp() {
 		}
 		lines[i] = line
 	}
-	innerWidth += 2 // breathing room on the right
+	innerWidth += 2
 
 	border := strings.Repeat("─", innerWidth+2)
 	fmt.Fprintf(os.Stdout, "\n  ┌%s┐\n", border)
 	fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(title, innerWidth))
+	fmt.Fprintf(os.Stdout, "  ├%s┤\n", border)
+	for _, r := range rules {
+		fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(r, innerWidth))
+	}
 	fmt.Fprintf(os.Stdout, "  ├%s┤\n", border)
 	for _, line := range lines {
 		fmt.Fprintf(os.Stdout, "  │ %s │\n", ui.PadRight(line, innerWidth))

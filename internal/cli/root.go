@@ -177,7 +177,8 @@ func printRootHelp(cmd *cobra.Command, app *App) {
   fleet -c ./hosts.yaml deploy ./setup.yaml   # 用临时项目配置直接部署
 
 %s
-  web01（单机） · web01,web02（多机） · @prod（标签组） · @all（全部）
+  <主机名>        操作单台主机（如 web01；多台用逗号隔开: web01,web02）
+  @<标签名>       按配置里 tags 写的分组名批量操作（如 @prod；@all 表示全部主机）
   当前配置文件: %s（可用 -c <文件> 临时切换）
 
 %s
